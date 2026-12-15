@@ -12,20 +12,30 @@ Prinsip produk:
 ```
 pace/
 ├── CLAUDE.md
-├── mobile/      # Flutter app (Android dulu, iOS menyusul)
-└── backend/     # Laravel 11 REST API
+├── mobile/              # Flutter app (Android dulu, iOS menyusul)
+├── supabase/            # Backend: config.toml, migrations/, seed.sql, functions/ (Edge Functions), tests/ (pgTAP)
+├── docs/                # Arsitektur, setup, keamanan, ADR
+└── .github/workflows/   # CI: analyze, test, build APK, tes database
 ```
+
+Pengembangan dilakukan di cloud (Claude Code / GitHub Actions), bukan di laptop. APK dibuat oleh CI lalu dipasang di HP Android untuk dicoba.
 
 ## Tech stack
 
 | Lapisan | Pilihan |
 | --- | --- |
-| Mobile | Flutter 3 (Dart 3), Riverpod (state), go_router, Drift (SQLite lokal), dio, fl_chart, google_fonts, home_widget, flutter_secure_storage, local_auth |
-| Backend | Laravel 11, PHP 8.3, Sanctum (token auth), MySQL 8, Redis + Horizon (queue), Laravel Excel, DomPDF |
-| Notifikasi | Firebase Cloud Messaging |
-| Tes | `flutter test` (unit + widget), PHPUnit / Pest (feature test API) |
+| Mobile | Flutter 3 (Dart 3), Riverpod (state), go_router, Drift (SQLite lokal), supabase_flutter, fl_chart, google_fonts (font dibundel), home_widget, flutter_secure_storage, local_auth |
+| Backend | Supabase: Postgres, Auth (email + Google), Row Level Security, Storage (lampiran/struk), Edge Functions (Deno/TypeScript), pg_cron (tugas terjadwal) |
+| Notifikasi | Firebase Cloud Messaging (dikirim dari Edge Function) |
+| Tes | `flutter test` (unit + widget), pgTAP via `supabase test db` (RLS & fungsi database) |
 
-Arsitektur: **offline-first**. Semua tulis ke SQLite lokal dulu, lalu disinkronkan ke server lewat endpoint `/api/sync`. Setiap baris punya `uuid` yang dibuat di perangkat; konflik diselesaikan dengan *last-write-wins* berdasarkan `updated_at`. Hapus = soft delete (`deleted_at`).
+Arsitektur: **offline-first**. Semua tulis ke SQLite lokal (Drift) dulu, lalu disinkronkan ke Supabase lewat fungsi RPC Postgres `sync_push` / `sync_pull`. Setiap baris punya `id` UUID yang dibuat di perangkat; konflik diselesaikan dengan *last-write-wins* berdasarkan `updated_at`. Hapus = soft delete (`deleted_at`).
+
+Aturan backend:
+- **RLS wajib aktif di setiap tabel `public`**; kebijakan default `user_id = auth.uid()`. Setiap tabel baru wajib punya tes pgTAP untuk RLS-nya.
+- Aplikasi hanya memakai *publishable/anon key*. `service_role` key hanya boleh dipakai di Edge Function, tidak pernah di aplikasi atau repo.
+- Perubahan skema hanya lewat file di `supabase/migrations/`; jangan ubah skema langsung di dashboard.
+- Logika yang butuh rahasia (API pihak ketiga, FCM, AI) dijalankan di Edge Function, bukan di aplikasi.
 
 ## Struktur kode mobile
 
@@ -35,7 +45,7 @@ Feature-first, tiap fitur punya `data/` (repository, DAO, DTO), `domain/` (model
 mobile/lib/
 ├── main.dart
 ├── app/            # router, theme, DI
-├── core/           # db (Drift), network (dio), sync, utils (format Rupiah), widgets HUD bersama
+├── core/           # db (Drift), supabase client, sync, utils (format Rupiah), widgets HUD bersama
 └── features/
     ├── auth/  accounts/  transactions/  categories/  budgets/
     ├── savings/  debts/  credit/  investments/  recurring/
@@ -44,15 +54,16 @@ mobile/lib/
 
 ## Aturan kode
 
-- Uang: simpan sebagai **integer rupiah** (`int`) di Dart dan `DECIMAL(18,2)` di MySQL. Jangan pakai `double` untuk uang.
+- Uang: simpan sebagai **integer rupiah** (`int`) di Dart dan `bigint` di Postgres. Jangan pakai `double` untuk uang. (Kurs dan kuantitas aset boleh `numeric`.)
 - Format tampilan: `Rp 1.541.000` (titik ribuan, tanpa desimal); versi ringkas `Rp 2,17jt`, `Rp 610rb`.
 - Tanggal disimpan UTC, ditampilkan di zona waktu perangkat (default Asia/Jakarta). Minggu mulai Senin.
 - Bahasa UI default Indonesia, siapkan i18n (`intl`, file ARB) untuk EN.
 - Logika bisnis (saldo, budget terpakai, Safe-to-Spend, Net Worth) ditulis sebagai fungsi murni di `domain/` dan **wajib ada unit test**.
 - Saldo akun (`current_balance`) adalah cache; selalu bisa dihitung ulang dari transaksi.
 - Jangan pernah log nominal atau data keuangan pengguna ke console di build release.
-- Setiap perubahan skema Drift wajib menaikkan `schemaVersion` + migration.
-- Sebelum menyatakan selesai: jalankan `flutter analyze`, `flutter test`, dan (untuk backend) `php artisan test`. Laporkan hasilnya apa adanya.
+- Setiap perubahan skema Drift wajib menaikkan `schemaVersion` + migration. Perubahan tabel yang disinkronkan wajib diubah di dua tempat: migration Supabase dan tabel Drift.
+- Konfigurasi (URL Supabase, publishable key) lewat `--dart-define-from-file`; file env asli tidak di-commit.
+- Sebelum menyatakan selesai: jalankan `flutter analyze`, `flutter test`, dan (untuk backend) `supabase test db`. Laporkan hasilnya apa adanya.
 
 ## Desain visual: tema Neon HUD
 
@@ -119,11 +130,13 @@ Panel yang datanya kosong menampilkan ajakan isi (empty state), bukan angka nol.
 
 ## Skema database (31 tabel)
 
-Semua tabel: `id` (PK, bigint di server), `uuid` (unik, dibuat perangkat), `created_at`, `updated_at`; tabel milik pengguna punya `deleted_at`.
+Semua tabel: `id` (PK, `uuid`, dibuat perangkat), `created_at`, `updated_at` (`timestamptz`); tabel milik pengguna punya `deleted_at`.
+
+Akun login (email, password, Google) dikelola Supabase Auth di `auth.users`; data profil ada di `public.profiles` dengan `id` = `auth.users.id`. PIN aplikasi **tidak** dikirim ke server: hash PIN hanya disimpan di perangkat (`flutter_secure_storage`).
 
 | Tabel | Kolom utama |
 | --- | --- |
-| users | name, email (unik), password_hash, google_id, base_currency, locale, pin_hash, biometric_enabled, plan (free/premium) |
+| profiles | id (= auth.users.id), name, base_currency, locale, biometric_enabled, plan (free/premium) |
 | user_settings | user_id (unik), theme_mode (light/dark/system), style (hud/bold/glossy/cozy), color_palette (neon/pastel/ocean/forest/graphite/sand/custom), custom_color_hex, reduce_motion, sound_effect, persistent_notification, notification_content (today_spend/safe_to_spend/budget_left), home_layout_json |
 | user_subscriptions | user_id, plan, provider, started_at, expires_at, status |
 | accounts | user_id, name, type (cash/bank/ewallet/saving/investment/credit_card/paylater), currency_code, initial_balance, current_balance, credit_limit, billing_day, due_day, icon, color, cover_image, is_hidden, include_in_networth, is_archived, sort_order |
