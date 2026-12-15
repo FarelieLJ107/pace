@@ -1,0 +1,15 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - "**/*.g.dart"
+    - lib/l10n/app_localizations*.dart
+  errors:
+    # Financial data must never reach the console; use core/logging instead.
+    avoid_print: error
+
+linter:
+  rules:
+    public_member_api_docs: false

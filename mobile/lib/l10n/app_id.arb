@@ -1,0 +1,12 @@
+{
+  "@@locale": "id",
+  "appTitle": "PACE",
+  "homeGreeting": "Halo, {name}",
+  "@homeGreeting": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "foundationReady": "Fondasi PACE siap",
+  "foundationBody": "Fitur pencatatan keuangan dibangun mulai fase berikutnya.",
+  "backendConfigured": "Server terkonfigurasi",
+  "backendOffline": "Mode offline: server belum dikonfigurasi"
+}
