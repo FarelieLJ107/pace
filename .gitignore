@@ -1,0 +1,13 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Secrets: never commit real keys or keystores
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties

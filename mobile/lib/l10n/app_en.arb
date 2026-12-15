@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "appTitle": "PACE",
+  "homeGreeting": "Hi, {name}",
+  "foundationReady": "PACE foundation ready",
+  "foundationBody": "Money tracking features arrive in the next phase.",
+  "backendConfigured": "Server configured",
+  "backendOffline": "Offline mode: server not configured"
+}

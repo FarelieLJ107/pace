@@ -1,0 +1,41 @@
+name: supabase
+
+on:
+  push:
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  pull_request:
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      # Only Postgres + Auth are needed: migrations, RLS tests, lint.
+      - name: Start local database
+        run: supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Lint schema
+        run: supabase db lint --level warning --fail-on warning
+
+      - name: RLS tests (pgTAP)
+        run: supabase test db
+
+      - if: always()
+        run: supabase stop --no-backup

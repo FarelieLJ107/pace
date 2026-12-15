@@ -24,7 +24,7 @@ Pengembangan dilakukan di cloud (Claude Code / GitHub Actions), bukan di laptop.
 
 | Lapisan | Pilihan |
 | --- | --- |
-| Mobile | Flutter 3 (Dart 3), Riverpod (state), go_router, Drift (SQLite lokal), supabase_flutter, fl_chart, google_fonts (font dibundel), home_widget, flutter_secure_storage, local_auth |
+| Mobile | Flutter 3.50 (Dart 3.14), material_ui, Riverpod (state), go_router, Drift (SQLite lokal), supabase_flutter, fl_chart, font dibundel di `assets/fonts` (Orbitron, Rajdhani, Inter), home_widget, flutter_secure_storage, local_auth |
 | Backend | Supabase: Postgres, Auth (email + Google), Row Level Security, Storage (lampiran/struk), Edge Functions (Deno/TypeScript), pg_cron (tugas terjadwal) |
 | Notifikasi | Firebase Cloud Messaging (dikirim dari Edge Function) |
 | Tes | `flutter test` (unit + widget), pgTAP via `supabase test db` (RLS & fungsi database) |

@@ -1,6 +1,6 @@
 # PACE — Rencana Phase 0 (Fondasi)
 
-Status: **draf, menunggu persetujuan**. Belum ada kode aplikasi yang ditulis.
+Status: **dikerjakan**. Lihat bagian 10 untuk hasil dan penyimpangan dari rencana.
 Tanggal: 15 Desember 2026.
 
 Phase 0 bukan fitur. Tujuannya: repo, toolchain, CI, backend, dan aturan dasar siap, sehingga Phase 1 (MVP di `CLAUDE.md`) bisa langsung mengerjakan fitur.
@@ -242,3 +242,29 @@ Di luar cakupan Phase 0: semua fitur MVP (akun, transaksi, budget, Home, laporan
 4. **Login MVP**: email + password saja dulu, atau langsung Google? Google butuh OAuth client di Google Cloud Console yang harus Anda buat.
 5. **Versi Android minimum**: usul Android 8.0 (API 26) agar menjangkau HP murah yang umum dipakai mahasiswa.
 6. **Distribusi awal**: APK langsung dari GitHub (cukup untuk sekarang) atau Play Store internal testing (butuh akun Google Play Developer, US$25)?
+
+---
+
+## 10. Hasil pelaksanaan (15 Desember 2026)
+
+Pertanyaan terbuka belum dijawab, jadi dipakai nilai usulan: tema Neon HUD dari `CLAUDE.md`, Application ID `id.pace.app`, nama `PACE`, login email dulu, Android minimum 8.0 (API 26), distribusi APK dari GitHub. Proyek Supabase cloud (0.16) **belum dibuat**, menunggu izin.
+
+| # | Status | Catatan |
+| --- | --- | --- |
+| 0.1 | Selesai | Flutter 3.50.3, Android SDK (platform 36), Supabase CLI 3.6.0 di environment cloud |
+| 0.2 | Belum | Setup script environment diusulkan terpisah |
+| 0.3 | Selesai | `.gitignore` root dan `mobile/`, README |
+| 0.4–0.11 | Selesai | Lihat penyimpangan di bawah |
+| 0.12–0.13 | Selesai | `supabase db lint` bersih, `supabase test db` 20/20 |
+| 0.14 | Selesai | `mobile.yml`, `supabase.yml` |
+| 0.15 | Selesai | `docs/setup.md`, `architecture.md`, `security.md`, ADR-0001 |
+| 0.16 | Menunggu izin | — |
+
+Penyimpangan dari rencana:
+
+- **`google_fonts` tidak dipakai.** Font dideklarasikan langsung di `pubspec.yaml` dari `assets/fonts/` (lebih sederhana, tetap offline). Lisensi OFL didaftarkan di `LicenseRegistry`.
+- **`flutter_localizations` tidak dipakai.** Flutter 3.50 memindahkan Material ke paket `material_ui`, yang sudah menyediakan `GlobalMaterialLocalizations`.
+- **Kategori bawaan ada di migration, bukan `seed.sql`.** `seed.sql` hanya jalan di lokal; kategori bawaan juga dibutuhkan di proyek cloud. ID-nya tetap (UUID tetap) agar semua perangkat merujuk baris yang sama.
+- **Tabel `categories` sudah dibuat di Phase 0** karena kategori bawaan termasuk tugas 0.12.
+- **Trigger `updated_at` mempertahankan nilai dari klien**, sesuai kebutuhan last-write-wins.
+- **`profiles.plan` tidak bisa diubah klien** (hak `UPDATE` per kolom), supaya pengguna tidak bisa menjadikan dirinya Premium sendiri.

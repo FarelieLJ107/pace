@@ -1,0 +1,2 @@
+-- Local development seed (supabase db reset). Not applied to hosted projects.
+-- Built-in categories live in a migration, not here, so production gets them too.
